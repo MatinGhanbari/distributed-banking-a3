@@ -56,6 +56,9 @@ data:
     CREATE INDEX txns_unresolved ON txns (created_at) WHERE state <> 'COMPLETED';
     INSERT INTO map_epoch VALUES (1, 1);
     INSERT INTO shard_ranges VALUES (1, 1000, 'A', 1), (1001, 2000, 'B', 1);
+    GRANT ALL ON SCHEMA public TO bank;
+    GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO bank;
+    GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO bank;
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -106,6 +109,9 @@ data:
     SELECT 'A' || lpad(n::text, 4, '0'), n, 100000
     FROM generate_series(1, 1000) AS n;
     INSERT INTO ownership VALUES (1, 1000, 1, true);
+    GRANT ALL ON SCHEMA public TO bank;
+    GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO bank;
+    GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO bank;
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -156,3 +162,6 @@ data:
     SELECT 'A' || lpad(n::text, 4, '0'), n, 100000
     FROM generate_series(1001, 2000) AS n;
     INSERT INTO ownership VALUES (1001, 2000, 1, true);
+    GRANT ALL ON SCHEMA public TO bank;
+    GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO bank;
+    GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO bank;

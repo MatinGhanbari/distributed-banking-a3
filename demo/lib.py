@@ -75,7 +75,12 @@ def sql(cluster: str, query: str, db: str | None = None):
     """Query a CNPG cluster primary directly -> list of row tuples (str cells)."""
     dbname = db or ("meta" if cluster == "meta" else "bank")
     pod = primary_pod(cluster)
-    out = kubectl("exec", pod, "--", "psql", "-U", "bank", "-d", dbname, "-tA", "-F", "|", "-c", query)
+    # CNPG: local socket is peer-auth as postgres; app role `bank` is TCP + password.
+    out = kubectl(
+        "exec", pod, "-c", "postgres", "--",
+        "env", "PGPASSWORD=bank",
+        "psql", "-h", "127.0.0.1", "-U", "bank", "-d", dbname, "-tA", "-F", "|", "-c", query,
+    )
     return [tuple(line.split("|")) for line in out.strip().splitlines() if line]
 
 

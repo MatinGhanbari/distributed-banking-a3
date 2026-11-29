@@ -30,8 +30,16 @@ coordinator recovery, `UNKNOWN` instead of lying about success.
 # requires: minikube, kubectl, docker
 ./scripts/minikube-up.sh
 
+# Linux/macOS (or Git Bash):
 export BANK_GATEWAY=http://$(minikube -p dsbank ip):30080
 export COORD_ADMIN=http://$(minikube -p dsbank ip):30090
+
+# Windows Docker driver: NodePort to the VM IP is often blocked.
+# Use port-forward instead:
+#   kubectl -n dsbank port-forward svc/gateway 8080:80
+#   kubectl -n dsbank port-forward svc/coordinator 8090:8000
+#   $env:BANK_GATEWAY="http://127.0.0.1:8080"
+#   $env:COORD_ADMIN="http://127.0.0.1:8090"
 
 python client.py balance A0500
 python client.py deposit A0500 50

@@ -7,7 +7,7 @@ sql() {
   local cluster="$1"; shift
   local primary
   primary="$(kubectl -n "$NS" get pod -l "cnpg.io/cluster=${cluster},cnpg.io/instanceRole=primary" -o jsonpath='{.items[0].metadata.name}')"
-  kubectl -n "$NS" exec "$primary" -- psql -U bank -d "$1" -tA -c "$2"
+  kubectl -n "$NS" exec "$primary" -c postgres -- env PGPASSWORD=bank psql -h 127.0.0.1 -U bank -d "$1" -tA -c "$2"
 }
 
 echo "meta map_epoch: $(sql meta meta 'SELECT epoch FROM map_epoch')"

@@ -42,4 +42,6 @@ CREATE INDEX txns_unresolved ON txns (created_at) WHERE state <> 'COMPLETED';
 
 INSERT INTO map_epoch VALUES (1, 1);
 INSERT INTO shard_ranges VALUES (1, 1000, 'A', 1), (1001, 2000, 'B', 1);
--- replicas start empty; bank Deployments register themselves at runtime
+GRANT ALL ON SCHEMA public TO bank;
+GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO bank;
+GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO bank;

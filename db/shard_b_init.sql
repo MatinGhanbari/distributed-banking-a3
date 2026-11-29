@@ -46,3 +46,6 @@ SELECT 'A' || lpad(n::text, 4, '0'), n, 100000
 FROM generate_series(1001, 2000) AS n;
 
 INSERT INTO ownership VALUES (1001, 2000, 1, true);
+GRANT ALL ON SCHEMA public TO bank;
+GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO bank;
+GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO bank;
