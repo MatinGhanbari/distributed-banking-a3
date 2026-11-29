@@ -1,0 +1,158 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bank-app-config
+  namespace: dsbank
+data:
+  COORDINATOR_URL: "http://coordinator:8000"
+  MAP_REFRESH: "2"
+  HEALTH_INTERVAL: "1"
+  FENCE_WAIT: "20"
+  PHASE2_WAIT: "6"
+  RECOVERY_INTERVAL: "1.5"
+  DB_POOL: "20"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: meta-init
+  namespace: dsbank
+data:
+  init.sql: |
+    CREATE TABLE shard_ranges (
+        range_lo  int  PRIMARY KEY,
+        range_hi  int  NOT NULL,
+        shard_id  text NOT NULL,
+        epoch     bigint NOT NULL,
+        CHECK (range_lo <= range_hi)
+    );
+    CREATE TABLE map_epoch (
+        id     int PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+        epoch  bigint NOT NULL
+    );
+    CREATE TABLE replicas (
+        replica_id  text PRIMARY KEY,
+        shard_id    text NOT NULL,
+        url         text NOT NULL,
+        enabled     boolean NOT NULL DEFAULT true
+    );
+    CREATE TABLE txns (
+        txn_id        uuid PRIMARY KEY,
+        request_id    text NOT NULL UNIQUE,
+        from_acct     text NOT NULL,
+        to_acct       text NOT NULL,
+        amount_cents  bigint NOT NULL CHECK (amount_cents > 0),
+        state         text NOT NULL CHECK (state IN ('INITIATED','PREPARING','PREPARED',
+                                       'COMMIT_DECIDED','ABORT_DECIDED','COMPLETED')),
+        outcome       text CHECK (outcome IN ('COMMITTED','ABORTED')),
+        participants  jsonb NOT NULL,
+        votes         jsonb NOT NULL DEFAULT '{}',
+        acks          jsonb NOT NULL DEFAULT '{}',
+        history       jsonb NOT NULL DEFAULT '[]',
+        reason        text,
+        created_at    timestamptz NOT NULL DEFAULT now(),
+        updated_at    timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX txns_unresolved ON txns (created_at) WHERE state <> 'COMPLETED';
+    INSERT INTO map_epoch VALUES (1, 1);
+    INSERT INTO shard_ranges VALUES (1, 1000, 'A', 1), (1001, 2000, 'B', 1);
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: shard-a-init
+  namespace: dsbank
+data:
+  init.sql: |
+    CREATE TABLE accounts (
+        id             text PRIMARY KEY,
+        num            int  NOT NULL UNIQUE,
+        balance_cents  bigint NOT NULL CHECK (balance_cents >= 0),
+        frozen         boolean NOT NULL DEFAULT false,
+        updated_at     timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE TABLE ownership (
+        range_lo  int PRIMARY KEY,
+        range_hi  int NOT NULL,
+        epoch     bigint NOT NULL,
+        writable  boolean NOT NULL DEFAULT true
+    );
+    CREATE TABLE applied_requests (
+        request_id   text PRIMARY KEY,
+        op           text NOT NULL,
+        accounts     text[] NOT NULL DEFAULT '{}',
+        http_status  int,
+        response     jsonb,
+        created_at   timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE TABLE twopc_log (
+        txn_id       text PRIMARY KEY,
+        kind         text NOT NULL CHECK (kind IN ('PREPARED','ABORTED')),
+        account_id   text,
+        delta_cents  bigint,
+        created_at   timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE TABLE ledger (
+        seq          bigserial PRIMARY KEY,
+        account_id   text NOT NULL,
+        delta_cents  bigint NOT NULL,
+        kind         text NOT NULL,
+        request_id   text,
+        txn_id       text,
+        replica_id   text,
+        at           timestamptz NOT NULL DEFAULT now()
+    );
+    INSERT INTO accounts (id, num, balance_cents)
+    SELECT 'A' || lpad(n::text, 4, '0'), n, 100000
+    FROM generate_series(1, 1000) AS n;
+    INSERT INTO ownership VALUES (1, 1000, 1, true);
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: shard-b-init
+  namespace: dsbank
+data:
+  init.sql: |
+    CREATE TABLE accounts (
+        id             text PRIMARY KEY,
+        num            int  NOT NULL UNIQUE,
+        balance_cents  bigint NOT NULL CHECK (balance_cents >= 0),
+        frozen         boolean NOT NULL DEFAULT false,
+        updated_at     timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE TABLE ownership (
+        range_lo  int PRIMARY KEY,
+        range_hi  int NOT NULL,
+        epoch     bigint NOT NULL,
+        writable  boolean NOT NULL DEFAULT true
+    );
+    CREATE TABLE applied_requests (
+        request_id   text PRIMARY KEY,
+        op           text NOT NULL,
+        accounts     text[] NOT NULL DEFAULT '{}',
+        http_status  int,
+        response     jsonb,
+        created_at   timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE TABLE twopc_log (
+        txn_id       text PRIMARY KEY,
+        kind         text NOT NULL CHECK (kind IN ('PREPARED','ABORTED')),
+        account_id   text,
+        delta_cents  bigint,
+        created_at   timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE TABLE ledger (
+        seq          bigserial PRIMARY KEY,
+        account_id   text NOT NULL,
+        delta_cents  bigint NOT NULL,
+        kind         text NOT NULL,
+        request_id   text,
+        txn_id       text,
+        replica_id   text,
+        at           timestamptz NOT NULL DEFAULT now()
+    );
+    INSERT INTO accounts (id, num, balance_cents)
+    SELECT 'A' || lpad(n::text, 4, '0'), n, 100000
+    FROM generate_series(1001, 2000) AS n;
+    INSERT INTO ownership VALUES (1001, 2000, 1, true);
