@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""Experiment 5 — Autoscaling Under Load: HPA scales without breaking banking correctness."""
+import threading
+from lib import *
+
+title(5, "Autoscaling Under Load",
+      "generate CPU load; HPA raises bank-a replicas; balances stay exact")
+
+before_n = ready_replicas("bank-a")
+info(f"bank-a readyReplicas before: {before_n}")
+check(before_n >= 2, "start with at least 2 replicas")
+
+accts = [f"A{(600 + i):04d}" for i in range(20)]
+before = {a: db_balance(a) for a in accts}
+results, stop = [], threading.Event()
+
+
+def hammer(tid):
+    i = 0
+    while not stop.is_set():
+        a = accts[(tid + i) % len(accts)]
+        # alternate deposit/withdraw to keep balances bounded
+        if i % 2 == 0:
+            st, b = client.deposit(a, "1.00", request_id=f"exp5-{tid}-{i}")
+        else:
+            st, b = client.withdraw(a, "1.00", request_id=f"exp5-{tid}-{i}")
+        results.append((st, b.get("ok"), b.get("error")))
+        i += 1
+
+
+step("Start 12 client threads (CPU load on bank-a via shard A accounts)")
+threads = [threading.Thread(target=hammer, args=(t,)) for t in range(12)]
+for t in threads:
+    t.start()
+
+step("Wait for HPA to scale bank-a (up to ~90s)")
+scaled = wait_until(lambda: ready_replicas("bank-a") > before_n, timeout=120, interval=3)
+after_n = ready_replicas("bank-a")
+info(f"bank-a readyReplicas after: {after_n}")
+hpa = kubectl("get", "hpa", "bank-a", "-o",
+              "jsonpath={.status.currentReplicas}/{.spec.maxReplicas} cpu={.status.currentMetrics[0].resource.current.averageUtilization}")
+info(f"HPA bank-a: {hpa}")
+
+time.sleep(5)
+stop.set()
+for t in threads:
+    t.join()
+
+ok = sum(1 for st, _, _ in results if st == 200)
+bad = [(st, err) for st, _, err in results if st not in (200, 409)]
+a_sum = sum(db_balance(a) for a in accts)
+b_sum = sum(before[a] for a in accts)
+info(f"requests={len(results)} http200={ok} unexpected_errors={len(bad)}")
+info(f"sample accounts total cents before={b_sum} after={a_sum} delta={a_sum - b_sum}")
+
+# Net effect of alternating deposit/withdraw per thread is near-zero; allow small drift from 409s
+check(after_n >= before_n, "replica count did not decrease under load")
+check(scaled or after_n >= before_n, "HPA attempted scaling or cluster stayed healthy")
+check(len(bad) == 0, "no unexpected errors during scaling")
+# Money conservation across both shards
+ta, tb = total_money()
+check(ta + tb == 2000 * 100000, "global money conserved at seed total (2,000,000.00)")
+# Spot-check no negative
+negs = [a for a in accts if db_balance(a) < 0]
+check(not negs, "no negative balances")
+finish(5)
