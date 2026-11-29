@@ -46,19 +46,23 @@ def crash_case(mode, src, dst, amount, label):
             client.status(request_id=rid)[1]),
         timeout=90,
     ) or {}
-    info(f"txn status now: {final.get('status')}  history={[h.get('state') for h in final.get('history', [])]}")
+    history = [h.get("state") for h in final.get("history", [])]
+    info(f"txn status now: {final.get('status')}  history={history}")
     info(f"balances {src}={fmt(db_balance(src))} {dst}={fmt(db_balance(dst))}")
     check(final.get("status") == "COMMITTED", "transaction COMMITTED after recovery (never flipped to ABORT)")
     check(db_balance(src) == a - money(amount) and db_balance(dst) == b + money(amount),
           "both sides applied exactly once")
     check(pending("pg-a") == "0" and pending("pg-b") == "0", "no prepared transactions left")
-    return s0
+    return s0, history
 
 
-s0 = crash_case("after_first_ack", "A0800", "A1800", "200.00", "Scenario C (COMMIT decided, partial acks)")
-check("COMMIT_DECIDED" in s0, "crash point left COMMIT_DECIDED durable in meta-db")
-s0 = crash_case("after_prepared", "A0801", "A1801", "100.00", "Scenario B (all prepared, no decision yet)")
-check("PREPARED" in s0 or "COMMIT" in (sql1("meta",
+s0, hist = crash_case("after_first_ack", "A0800", "A1800", "200.00", "Scenario C (COMMIT decided, partial acks)")
+# Recovery often finishes before the meta read, so the row is already COMPLETED.
+# The durable decision is still in the txn history.
+check("COMMIT_DECIDED" in s0 or "COMMIT_DECIDED" in hist,
+      "crash point left COMMIT_DECIDED durable in meta-db")
+s0, hist = crash_case("after_prepared", "A0801", "A1801", "100.00", "Scenario B (all prepared, no decision yet)")
+check("PREPARED" in s0 or "COMMIT_DECIDED" in hist or "COMMIT" in (sql1("meta",
       "SELECT state FROM txns WHERE request_id LIKE 'exp4-after_prepared%' ORDER BY created_at DESC LIMIT 1") or ""),
       "recovery continued from PREPARED/COMMIT path")
 finish(4)

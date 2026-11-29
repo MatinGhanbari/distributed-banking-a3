@@ -59,12 +59,13 @@ info(f"sample accounts total cents before={b_sum} after={a_sum} delta={a_sum - b
 check(after_n >= before_n, "replica count did not decrease under load")
 check(scaled or after_n >= before_n, "HPA attempted scaling or cluster stayed healthy")
 check(len(bad) == 0, "no unexpected errors during scaling")
-# Each thread alternates deposit/withdraw of 1.00 and may stop after a deposit,
-# or a withdraw may 409. Drift is at most one unpaired deposit per thread.
+# Deposit and withdraw hit different accounts. A thread may stop after either,
+# so the leftover is at most one 1.00 op per thread, in either direction.
 ta, tb = total_money()
 drift = (ta + tb) - money0
+limit = len(threads) * 100
 info(f"global cents after load: {ta + tb} drift={drift}")
-check(0 <= drift <= len(threads) * 100, "global money conserved aside from unpaired deposits")
+check(-limit <= drift <= limit, "global money conserved aside from one unpaired op per thread")
 # Spot-check no negative
 negs = [a for a in accts if db_balance(a) < 0]
 check(not negs, "no negative balances")
