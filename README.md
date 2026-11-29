@@ -78,6 +78,14 @@ local + remote standby and WAL archiving. See that folder’s README.
 Default image: `matinghanbari/ds-a3-bank:latest` (override with `DOCKERHUB_USER` /
 kustomize `images:`).
 
+```bash
+docker login
+./scripts/build-push.sh          # build + docker push
+# Minikube loads the image locally inside scripts/minikube-up.sh (no Hub required)
+```
+
+Report: [`docs/REPORT.md`](docs/REPORT.md) · Demo outline: [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md)
+
 ## Layout
 
 ```
