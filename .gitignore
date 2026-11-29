@@ -5,3 +5,6 @@ demo/out/
 *.log
 .idea/
 .vscode/
+
+# personal notes (not for GitHub)
+mine/

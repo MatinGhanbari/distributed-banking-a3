@@ -1,6 +1,20 @@
 # Demo video script (≤ 20 minutes)
 
-Record with `PAUSE=1 SLOW=1 demo/run_core.sh` where useful.
+**Spoken lines (Persian, beat-by-beat):** `mine/اسکریپت-ارائه.md` (local).
+
+**Driver (pauses on Enter):**
+
+```bash
+./scripts/present.sh                 # Git Bash / WSL
+SKIP_BONUS=1 ./scripts/present.sh    # Minikube single node
+```
+
+```powershell
+$env:SKIP_BONUS = "1"
+.\scripts\present.ps1
+```
+
+Or record with `PAUSE=1 SLOW=1 demo/run_core.sh`.
 
 1. **Cluster inventory (1–2 min)**  
    `kubectl -n dsbank get pods,svc,pvc,cluster,hpa,ingress -o wide`  

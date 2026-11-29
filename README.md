@@ -49,6 +49,19 @@ Seed: accounts `A0001`–`A2000`, `1000.00` each.
 ./scripts/build-push.sh     # docker build (+ push if PUSH=1)
 ```
 
+## Presentation / demo video
+
+Spoken script (local, not committed): `mine/اسکریپت-ارائه.md`.
+
+```bash
+SKIP_BONUS=1 ./scripts/present.sh     # pauses on Enter; skip 3-VM bonus
+```
+
+```powershell
+$env:SKIP_BONUS = "1"
+.\scripts\present.ps1
+```
+
 ## Experiments (required)
 
 ```bash
