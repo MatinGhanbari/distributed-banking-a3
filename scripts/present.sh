@@ -31,7 +31,6 @@ if [[ -z "${BANK_GATEWAY:-}" ]]; then
   fi
 fi
 echo "BANK_GATEWAY=${BANK_GATEWAY:-unset}  COORD_ADMIN=${COORD_ADMIN:-unset}"
-echo "Spoken script: mine/اسکریپت-ارائه.md  (local, not in git)"
 
 pause "0" "Intro: Assignment 2 on Kubernetes. Point at GitHub + Docker Hub image name."
 
