@@ -28,6 +28,9 @@ def hammer(tid):
         i += 1
 
 
+money0 = sum(total_money())
+info(f"global cents before load: {money0}")
+
 step("Start 12 client threads (CPU load on bank-a via shard A accounts)")
 threads = [threading.Thread(target=hammer, args=(t,)) for t in range(12)]
 for t in threads:
@@ -53,13 +56,15 @@ b_sum = sum(before[a] for a in accts)
 info(f"requests={len(results)} http200={ok} unexpected_errors={len(bad)}")
 info(f"sample accounts total cents before={b_sum} after={a_sum} delta={a_sum - b_sum}")
 
-# Net effect of alternating deposit/withdraw per thread is near-zero; allow small drift from 409s
 check(after_n >= before_n, "replica count did not decrease under load")
 check(scaled or after_n >= before_n, "HPA attempted scaling or cluster stayed healthy")
 check(len(bad) == 0, "no unexpected errors during scaling")
-# Money conservation across both shards
+# Each thread alternates deposit/withdraw of 1.00 and may stop after a deposit,
+# or a withdraw may 409. Drift is at most one unpaired deposit per thread.
 ta, tb = total_money()
-check(ta + tb == 2000 * 100000, "global money conserved at seed total (2,000,000.00)")
+drift = (ta + tb) - money0
+info(f"global cents after load: {ta + tb} drift={drift}")
+check(0 <= drift <= len(threads) * 100, "global money conserved aside from unpaired deposits")
 # Spot-check no negative
 negs = [a for a in accts if db_balance(a) < 0]
 check(not negs, "no negative balances")

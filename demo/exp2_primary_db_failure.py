@@ -52,8 +52,9 @@ st2, _ = client.deposit(acct, "5.00")
 check(st2 == 200 and db_balance(acct) == committed + 500, "writes succeed on promoted primary")
 
 a1, b1 = total_money()
-# +25 +5 on A = +3000 cents vs a0
-check(a1 + b1 == a0 + b0 + 3000, "global money conserved across failover")
+# a0/b0 already include the pre-failure +25.00. Only the post-failover +5.00 is new.
+info(f"global cents before failover={a0 + b0} after={a1 + b1} delta={(a1 + b1) - (a0 + b0)}")
+check(a1 + b1 == a0 + b0 + 500, "global money conserved across failover (+5.00 only)")
 for acct_id, bal in samples.items():
     if acct_id == acct:
         continue
