@@ -13,6 +13,7 @@ resources:
   - apps/bank-b.yaml
   - apps/coordinator.yaml
   - apps/gateway.yaml
+  - apps/hpa.yaml
   - apps/ingress.yaml
 images:
   - name: matinghanbari/ds-a3-bank
