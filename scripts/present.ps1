@@ -18,7 +18,6 @@ if (-not $env:BANK_GATEWAY) {
     }
 }
 Write-Host "BANK_GATEWAY=$($env:BANK_GATEWAY)  COORD_ADMIN=$($env:COORD_ADMIN)"
-Write-Host "Spoken script: mine\اسکریپت-ارائه.md"
 
 Pause-Beat "0" "Intro: Assignment 2 on Kubernetes. Point at GitHub + Docker Hub."
 Pause-Beat "1" "Cluster inventory."
