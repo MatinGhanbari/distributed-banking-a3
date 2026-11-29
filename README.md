@@ -105,7 +105,7 @@ docker login
 # Minikube loads the image locally inside scripts/minikube-up.sh (no Hub required)
 ```
 
-Report: [`docs/REPORT.md`](docs/REPORT.md) · Demo outline: [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md)
+Report (Persian PDF): [`docs/گزارش-تمرین-۳.pdf`](docs/گزارش-تمرین-۳.pdf) · English notes: [`docs/REPORT.md`](docs/REPORT.md) · Demo outline: [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md)
 
 ## Layout
 
