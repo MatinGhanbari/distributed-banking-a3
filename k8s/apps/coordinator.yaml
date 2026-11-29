@@ -1,0 +1,79 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: coordinator
+  namespace: dsbank
+  labels:
+    app: coordinator
+    dsbank.role: coordinator
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: coordinator
+  template:
+    metadata:
+      labels:
+        app: coordinator
+        dsbank.role: coordinator
+    spec:
+      terminationGracePeriodSeconds: 20
+      containers:
+        - name: coordinator
+          image: matinghanbari/ds-a3-bank:latest
+          imagePullPolicy: IfNotPresent
+          command: ["uvicorn", "bank.coordinator:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+          ports:
+            - name: http
+              containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: bank-app-config
+          env:
+            - name: META_DSN
+              valueFrom:
+                secretKeyRef:
+                  name: bank-app-secrets
+                  key: META_DSN
+            - name: FAULT_MODE
+              value: ""
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 2
+            timeoutSeconds: 3
+            failureThreshold: 6
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 384Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: coordinator
+  namespace: dsbank
+  labels:
+    app: coordinator
+spec:
+  selector:
+    app: coordinator
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http

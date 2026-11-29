@@ -8,6 +8,11 @@ resources:
   - cnpg/meta.yaml
   - cnpg/pg-a.yaml
   - cnpg/pg-b.yaml
+  - apps/bank-a.yaml
+  - apps/bank-b.yaml
+  - apps/coordinator.yaml
+  - apps/gateway.yaml
+  - apps/ingress.yaml
 images:
   - name: matinghanbari/ds-a3-bank
     newTag: latest

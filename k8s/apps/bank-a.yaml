@@ -1,0 +1,106 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bank-a
+  namespace: dsbank
+  labels:
+    app: bank-a
+    dsbank.role: bank
+    dsbank.shard: A
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: bank-a
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app: bank-a
+        dsbank.role: bank
+        dsbank.shard: A
+    spec:
+      terminationGracePeriodSeconds: 25
+      containers:
+        - name: bank
+          image: matinghanbari/ds-a3-bank:latest
+          imagePullPolicy: IfNotPresent
+          command: ["uvicorn", "bank.shard_server:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+          ports:
+            - name: http
+              containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: bank-app-config
+          env:
+            - name: SHARD_ID
+              value: "A"
+            - name: DB_DSN
+              valueFrom:
+                secretKeyRef:
+                  name: bank-app-secrets
+                  key: DB_A_DSN
+            - name: META_DSN
+              valueFrom:
+                secretKeyRef:
+                  name: bank-app-secrets
+                  key: META_DSN
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            - name: REPLICA_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+          lifecycle:
+            preStop:
+              exec:
+                command: ["python", "-c",
+                          "import urllib.request; urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8000/deregister', method='POST'), timeout=5)"]
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 2
+            timeoutSeconds: 2
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 384Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bank-a
+  namespace: dsbank
+  labels:
+    app: bank-a
+spec:
+  selector:
+    app: bank-a
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
