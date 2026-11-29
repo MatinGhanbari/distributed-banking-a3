@@ -1,0 +1,90 @@
+# In-cluster MinIO for independent WAL archives / recovery backups (Bonus I).
+apiVersion: v1
+kind: Secret
+metadata:
+  name: minio-creds
+  namespace: dsbank
+type: Opaque
+stringData:
+  ACCESS_KEY_ID: dsbank
+  ACCESS_SECRET_KEY: dsbanksecret
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: minio-data
+  namespace: dsbank
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: minio
+  namespace: dsbank
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: minio
+  template:
+    metadata:
+      labels:
+        app: minio
+    spec:
+      containers:
+        - name: minio
+          image: minio/minio:RELEASE.2024-12-18T13-15-44Z
+          args: ["server", "/data", "--console-address", ":9001"]
+          env:
+            - name: MINIO_ROOT_USER
+              value: dsbank
+            - name: MINIO_ROOT_PASSWORD
+              value: dsbanksecret
+          ports:
+            - containerPort: 9000
+            - containerPort: 9001
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: minio-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: minio
+  namespace: dsbank
+spec:
+  selector:
+    app: minio
+  ports:
+    - name: s3
+      port: 9000
+      targetPort: 9000
+---
+# One-shot Job to create the WAL bucket
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: minio-bucket
+  namespace: dsbank
+spec:
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: mc
+          image: minio/mc:RELEASE.2024-12-18T13-15-44Z
+          command:
+            - /bin/sh
+            - -c
+            - |
+              mc alias set local http://minio:9000 dsbank dsbanksecret
+              mc mb -p local/dsbank-wal || true
+              mc anonymous set none local/dsbank-wal || true

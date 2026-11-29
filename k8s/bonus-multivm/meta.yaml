@@ -1,0 +1,44 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: meta
+  namespace: dsbank
+spec:
+  instances: 3
+  imageName: ghcr.io/cloudnative-pg/postgresql:16
+  primaryUpdateStrategy: unsupervised
+  minSyncReplicas: 1
+  maxSyncReplicas: 2
+  postgresql:
+    parameters:
+      max_prepared_transactions: "100"
+      max_connections: "200"
+  bootstrap:
+    initdb:
+      database: meta
+      owner: bank
+      secret:
+        name: bank-db-credentials
+      postInitApplicationSQLRefs:
+        configMapRefs:
+          - name: meta-init
+            key: init.sql
+  storage:
+    size: 2Gi
+  affinity:
+    topologyKey: kubernetes.io/hostname
+    podAntiAffinityType: preferred
+  backup:
+    retentionPolicy: "7d"
+    barmanObjectStore:
+      destinationPath: s3://dsbank-wal/meta
+      endpointURL: http://minio.dsbank.svc:9000
+      s3Credentials:
+        accessKeyId:
+          name: minio-creds
+          key: ACCESS_KEY_ID
+        secretAccessKey:
+          name: minio-creds
+          key: ACCESS_SECRET_KEY
+      wal:
+        compression: gzip
